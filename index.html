@@ -598,7 +598,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="./mgrs-core.js"></script>
-  <script src="./custom-map.js"></script>
   <script>
     const STATE_KEY = "aeronav_haho_mission_v1";
     const NAV_KEY = "aeronav_haho_nav_v2";
@@ -690,18 +689,11 @@
     }
 
     const MAP_KEY = "aeronav_haho_maptype_v2";
-    const NAV_MAP_KEY = "aeronav_haho_maptype_v1";
-    const TILE_CACHE_NAME = AeronavCustomMap.TILE_CACHE_NAME;
-    let customMapCfg = AeronavCustomMap.loadConfig();
+    const TILE_CACHE_NAME = "aeronavhaho-tiles-v1";
     let savedMapType = "sat";
     try {
-      const navM = localStorage.getItem(NAV_MAP_KEY);
       const m = localStorage.getItem(MAP_KEY);
-      if ((navM === "custom" || m === "custom") && customMapCfg) {
-        savedMapType = "custom";
-      } else if (m === "sat" || m === "topo" || (m === "custom" && customMapCfg)) {
-        savedMapType = m;
-      }
+      if (m === "sat" || m === "topo") savedMapType = m;
     } catch (e) {}
 
     const map = L.map("map", { zoomControl: true }).setView([state.dipLat, state.dipLon], 12);
@@ -722,31 +714,16 @@
       crossOrigin: "anonymous",
       attribution: 'ASTER GDEM &copy; NASA EOSDIS GIBS (Public Domain) | NOAA GFS'
     });
-    const baseCustom = customMapCfg ? AeronavCustomMap.createLeafletLayer(customMapCfg) : null;
 
-    const baseLayersMap = {
-      "Satellite (EOX Sentinel-2)": baseSat,
-      "Rilievo (NASA GIBS)": baseTopo
-    };
-    if (baseCustom) {
-      baseLayersMap[`Custom: ${customMapCfg.name}`] = baseCustom;
-    }
-
-    const initialLayer = (savedMapType === "custom" && baseCustom)
-      ? baseCustom
-      : (savedMapType === "topo" ? baseTopo : baseSat);
-    initialLayer.addTo(map);
-
+    (savedMapType === "topo" ? baseTopo : baseSat).addTo(map);
     L.control.layers(
-      baseLayersMap,
+      { "Satellite (EOX Sentinel-2)": baseSat, "Rilievo (NASA GIBS)": baseTopo },
       null,
       { position: "topright" }
     ).addTo(map);
 
     map.on("baselayerchange", (e) => {
-      if (baseCustom && e.layer === baseCustom) savedMapType = "custom";
-      else if (e.layer === baseTopo) savedMapType = "topo";
-      else savedMapType = "sat";
+      savedMapType = e.layer === baseTopo ? "topo" : "sat";
       try { localStorage.setItem(MAP_KEY, savedMapType); } catch (err) {}
       updateTileCacheStats();
     });
@@ -801,23 +778,48 @@
       bar.style.display = "block";
       fill.style.width = "0%";
 
-      const isCustom = savedMapType === "custom" && customMapCfg;
       const isTopo = savedMapType === "topo";
+      const tpl = isTopo ? TOPO_URL : SAT_URL;
+      const maxNative = isTopo ? 12 : 13;
       const bounds = map.getBounds().pad(0.2);
-      let zMin = 8;
-      let zMax = isCustom ? Math.min(customMapCfg.maxZoom || 16, 15) : (isTopo ? 12 : 13);
-      if (isCustom && customMapCfg.minZoom > zMin) zMin = customMapCfg.minZoom;
+      const urls = [];
 
-      const builder = isCustom
-        ? (x, y, z) => AeronavCustomMap.buildTileUrl(customMapCfg, x, y, z)
-        : (x, y, z) => (isTopo ? TOPO_URL : SAT_URL).replace("{z}", z).replace("{x}", x).replace("{y}", y);
+      for (let z = 8; z <= maxNative; z++) {
+        const xMin = Math.max(0, lonToTileX(bounds.getWest(), z));
+        const xMax = Math.min(Math.pow(2, z) - 1, lonToTileX(bounds.getEast(), z));
+        const yMin = Math.max(0, latToTileY(bounds.getNorth(), z));
+        const yMax = Math.min(Math.pow(2, z) - 1, latToTileY(bounds.getSouth(), z));
+        for (let x = xMin; x <= xMax; x++) {
+          for (let y = yMin; y <= yMax; y++) {
+            urls.push(tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y));
+          }
+        }
+      }
 
-      const capped = AeronavCustomMap.computeTileUrlsForBounds(bounds, zMin, zMax, builder, 800);
-      const res = await AeronavCustomMap.downloadTilesToCache(capped, ({ done, total }) => {
-        fill.style.width = Math.round((done / total) * 100) + "%";
-        info.textContent = `Download: ${done}/${total} tile...`;
-      });
-      const ok = res.saved;
+      const capped = urls.slice(0, 600);
+      const cache = await caches.open(TILE_CACHE_NAME);
+      let done = 0, ok = 0;
+
+      const BATCH = 6;
+      for (let i = 0; i < capped.length; i += BATCH) {
+        const slice = capped.slice(i, i + BATCH);
+        await Promise.all(slice.map(async (u) => {
+          try {
+            const existing = await cache.match(u);
+            if (existing) { ok++; return; }
+            const resp = await fetch(u, { mode: "cors" });
+            if (resp.ok) {
+              await cache.put(u, resp.clone());
+              ok++;
+            }
+          } catch (e) {}
+          finally {
+            done++;
+            fill.style.width = Math.round((done / capped.length) * 100) + "%";
+            info.textContent = `Download: ${done}/${capped.length} tile...`;
+          }
+        }));
+      }
 
       downloadingTiles = false;
       btn.disabled = false;

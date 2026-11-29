@@ -2,14 +2,6 @@
 
 Applicazione web progressiva (**PWA**) installabile su smartphone e pronta per la pubblicazione diretta su **GitHub Pages** o qualsiasi hosting statico HTTPS.
 
-## Novità v15
-* **Mappa personalizzata XML (formato MOBAC)**: nella scheda `IMPOSTAZIONI` del Navigatore (`MAPPA DI SFONDO & CUSTOM XML (MOBAC)`) è possibile caricare un file `.xml` (o incollare/modificare direttamente il codice XML) nel formato standard MOBAC (`<customMapSource>`), con pieno supporto ai segnaposto `{$x}`, `{$y}`, `{$z}`, `{$q}` (quadkey Bing/Virtual Earth), `{$serverpart}` / `<serverParts>` e `<invertYCoordinate>`.
-* **Condivisione tra Navigatore e Planner**: una volta salvata o attivata nelle Impostazioni, la Custom Map diventa selezionabile ed è utilizzabile sia nel **Navigatore** (`CUSTOM XML`) sia nel **Planner** (sia automaticamente quando impostata come mappa attiva, sia tramite il selettore livelli sulla mappa).
-* **Download tile in locale per uso offline**:
-  * Nelle `IMPOSTAZIONI` del Navigatore il pulsante `SCARICA AREA IN LOCALE` pre-scarica nella Cache Storage del dispositivo tutti i tile della mappa selezionata (inclusa la Custom Map XML) entro il raggio scelto attorno al DIP attivo e fino allo zoom massimo selezionato (Z8–Z13, Z8–Z15 o Z8–Z16), con barra di avanzamento e possibilità di annullamento.
-  * Anche nel **Planner** il pulsante `SCARICA AREA` supporta il pre-download dei tile della Custom Map XML nell'area inquadrata, condividendo la stessa cache locale (`aeronav-tiles-v1`) con il Navigatore.
-* **Modulo `custom-map.js` e Service Worker `sw.js` aggiornati**: gestione unificata della cache offline e compatibilità con sorgenti tile esterne.
-
 ## Novità v14
 * **Rotta di avvicinamento modificabile (punti di passaggio)**: nel riquadro `4. ROTTA DI AVVICINAMENTO` (colonna laterale del Planner) e sulla mappa si possono aggiungere fino a 10 punti di passaggio tra apertura e DIP. Senza punti la rotta resta quella di prima (vela sottovento, massima portata); con i punti la vela segue i tratti tra di essi compensando il vento al traverso (triangolo del vento), e **punto di apertura, HARP, tempo di volo, profilo altimetrico e verifica dei rilievi vengono ricalcolati** sul nuovo percorso.
 * **Come si modifica**: `MODIFICA SU MAPPA` → tocca la mappa per aggiungere un punto (viene inserito nel tratto che allunga meno il percorso); **trascina** un punto per spostarlo; **tocca** un punto per eliminarlo (o usa `✕` nell'elenco). In alternativa si può aggiungere un punto digitando l'MGRS. `RIPRISTINA ROTTA DIRETTA` elimina tutti i punti. Quando compare l'avviso di rilievo sulla rotta, il pulsante `MODIFICA ROTTA` dell'avviso attiva direttamente la modifica.

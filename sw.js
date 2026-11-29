@@ -1,12 +1,11 @@
-/* AeronavHAHO Service Worker - Supporto Offline, Tile Mappe Locali (inclusa Custom Map MOBAC) & NOAA GFS */
+/* AeronavHAHO Service Worker - Supporto Offline, Tile Mappe Locali & NOAA GFS */
 const CACHE_NAME = 'aeronavhaho-noaa-v4';
-const TILE_CACHE_NAME = 'aeronav-tiles-v1';
+const TILE_CACHE_NAME = 'aeronavhaho-tiles-v1';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './nav.html',
   './mgrs-core.js',
-  './custom-map.js',
   './team-client.js',
   './manifest.json',
   './icon-192.svg'
@@ -31,24 +30,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function isMapTileRequest(url) {
-  if (
-    url.hostname === 'tiles.maps.eox.at' ||
-    url.hostname === 'gibs.earthdata.nasa.gov' ||
-    url.hostname === 'server.arcgisonline.com' ||
-    url.hostname === 'tile.openstreetmap.org' ||
-    url.hostname.endsWith('.virtualearth.net')
-  ) {
-    return true;
-  }
-  return /\/\d+\/\d+\/\d+\.(png|jpg|jpeg|webp)(\?.*)?$/i.test(url.pathname);
-}
-
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  if (isMapTileRequest(url)) {
+  if (url.hostname === 'tiles.maps.eox.at' || url.hostname === 'gibs.earthdata.nasa.gov') {
     event.respondWith(
       caches.open(TILE_CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
